@@ -1,0 +1,22 @@
+{
+  "features": [
+    "packet_size",
+    "packets_per_sec",
+    "bytes_per_sec",
+    "dst_port",
+    "unique_dst_ports",
+    "syn_flag_ratio",
+    "duration_ms",
+    "protocol_num"
+  ],
+  "classes": [
+    "Normal",
+    "PortScan",
+    "DDoS",
+    "BruteForce",
+    "DataExfiltration"
+  ],
+  "accuracy": 1.0,
+  "train_samples": 4800,
+  "test_samples": 1200
+}

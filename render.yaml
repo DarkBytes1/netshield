@@ -1,0 +1,12 @@
+services:
+  - type: web
+    name: netshield-ids
+    runtime: python
+    buildCommand: pip install -r requirements.txt && python train_model.py
+    startCommand: uvicorn app:app --host 0.0.0.0 --port $PORT
+    healthCheckPath: /api/health
+    envVars:
+      - key: NETSHIELD_MODE
+        value: simulate
+      - key: PYTHON_VERSION
+        value: 3.12.7
