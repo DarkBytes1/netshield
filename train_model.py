@@ -3,9 +3,11 @@ import os
 import joblib
 import numpy as np
 import pandas as pd
-from sklearn.ensemble import IsolationForest, RandomForestClassifier
-from sklearn.metrics import classification_report
+from sklearn.cluster import KMeans
+from sklearn.ensemble import HistGradientBoostingClassifier, IsolationForest, RandomForestClassifier
+from sklearn.metrics import classification_report, confusion_matrix, f1_score
 from sklearn.model_selection import train_test_split
+from sklearn.preprocessing import StandardScaler
 
 FEATURES = [
     "packet_size",
@@ -25,7 +27,6 @@ def generate_dataset(samples_per_class: int = 1200, seed: int = 42) -> pd.DataFr
     rng = np.random.default_rng(seed)
     rows = []
 
-    # 1. Normal traffic
     normal_ports = [80, 443, 53, 8080, 22, 123]
     for _ in range(samples_per_class):
         pkt_size = int(np.clip(rng.normal(520, 180), 60, 1500))
@@ -42,7 +43,6 @@ def generate_dataset(samples_per_class: int = 1200, seed: int = 42) -> pd.DataFr
             "label": "Normal",
         })
 
-    # 2. Port Scan
     for _ in range(samples_per_class):
         pkt_size = int(np.clip(rng.normal(64, 15), 40, 140))
         pps = float(np.clip(rng.normal(85, 25), 25, 220))
@@ -58,7 +58,6 @@ def generate_dataset(samples_per_class: int = 1200, seed: int = 42) -> pd.DataFr
             "label": "PortScan",
         })
 
-    # 3. DDoS
     for _ in range(samples_per_class):
         pkt_size = int(np.clip(rng.normal(1100, 300), 64, 1500))
         pps = float(np.clip(rng.normal(450, 140), 180, 1200))
@@ -74,7 +73,6 @@ def generate_dataset(samples_per_class: int = 1200, seed: int = 42) -> pd.DataFr
             "label": "DDoS",
         })
 
-    # 4. Brute Force
     auth_ports = [22, 21, 3389, 3306, 23]
     for _ in range(samples_per_class):
         pkt_size = int(np.clip(rng.normal(180, 50), 60, 400))
@@ -91,7 +89,6 @@ def generate_dataset(samples_per_class: int = 1200, seed: int = 42) -> pd.DataFr
             "label": "BruteForce",
         })
 
-    # 5. Data Exfiltration
     for _ in range(samples_per_class):
         pkt_size = int(np.clip(rng.normal(1420, 80), 1100, 1500))
         pps = float(np.clip(rng.normal(120, 35), 55, 280))
@@ -126,11 +123,31 @@ def main():
     )
     classifier.fit(X_train, y_train)
     y_pred = classifier.predict(X_test)
-    accuracy = float((y_pred == y_test).mean())
+    rf_accuracy = float((y_pred == y_test).mean())
+    rf_f1 = float(f1_score(y_test, y_pred, average="macro"))
 
-    print("\n=== Classification Report ===")
+    print("\n=== Random Forest Classification Report ===")
+    report_dict = classification_report(y_test, y_pred, output_dict=True)
     print(classification_report(y_test, y_pred))
-    print(f"Overall Accuracy: {accuracy * 100:.2f}%")
+
+    # Secondary boosted model comparison (XGBoost if installed, else HistGradientBoosting)
+    booster_name = "HistGradientBoosting"
+    try:
+        from xgboost import XGBClassifier  # type: ignore
+
+        label_to_idx = {c: i for i, c in enumerate(CLASSES)}
+        xgb = XGBClassifier(n_estimators=100, max_depth=6, random_state=42, eval_metric="mlogloss")
+        xgb.fit(X_train, y_train.map(label_to_idx))
+        xgb_pred = pd.Series(xgb.predict(X_test)).map({i: c for c, i in label_to_idx.items()}).values
+        booster_accuracy = float((xgb_pred == y_test.values).mean())
+        booster_f1 = float(f1_score(y_test, xgb_pred, average="macro"))
+        booster_name = "XGBoost"
+    except Exception:
+        hgb = HistGradientBoostingClassifier(max_depth=8, random_state=42)
+        hgb.fit(X_train, y_train)
+        hgb_pred = hgb.predict(X_test)
+        booster_accuracy = float((hgb_pred == y_test).mean())
+        booster_f1 = float(f1_score(y_test, hgb_pred, average="macro"))
 
     normal_train = X_train[y_train == "Normal"]
     anomaly_detector = IsolationForest(
@@ -138,18 +155,61 @@ def main():
     )
     anomaly_detector.fit(normal_train)
 
+    # K-Means behavioral clustering profiler
+    scaler = StandardScaler()
+    X_scaled = scaler.fit_transform(X_train)
+    kmeans = KMeans(n_clusters=5, random_state=42, n_init=10)
+    kmeans.fit(X_scaled)
+
+    cm = confusion_matrix(y_test, y_pred, labels=CLASSES).tolist()
+    importances = {
+        feat: round(float(val), 4)
+        for feat, val in sorted(
+            zip(FEATURES, classifier.feature_importances_),
+            key=lambda x: x[1],
+            reverse=True,
+        )
+    }
+
+    per_class = {
+        cls: {
+            "precision": round(float(report_dict[cls]["precision"]), 4),
+            "recall": round(float(report_dict[cls]["recall"]), 4),
+            "f1": round(float(report_dict[cls]["f1-score"]), 4),
+            "support": int(report_dict[cls]["support"]),
+        }
+        for cls in CLASSES
+        if cls in report_dict
+    }
+
     joblib.dump(classifier, "models/classifier.joblib")
     joblib.dump(anomaly_detector, "models/anomaly_detector.joblib")
-    with open("models/metadata.json", "w", encoding="utf-8") as f:
-        json.dump({
-            "features": FEATURES,
-            "classes": CLASSES,
-            "accuracy": round(accuracy, 4),
-            "train_samples": len(X_train),
-            "test_samples": len(X_test),
-        }, f, indent=2)
+    joblib.dump({"scaler": scaler, "kmeans": kmeans}, "models/cluster_model.joblib")
 
-    print("[NetShield] Models saved to ./models/")
+    metadata = {
+        "features": FEATURES,
+        "classes": CLASSES,
+        "accuracy": round(rf_accuracy, 4),
+        "macro_f1": round(rf_f1, 4),
+        "train_samples": len(X_train),
+        "test_samples": len(X_test),
+        "dataset": "Synthetic CIC-IDS-style (6,000 flows, 5 classes)",
+        "supported_datasets": ["CIC-IDS2017", "CSE-CIC-IDS2018", "UNSW-NB15"],
+        "models": [
+            {"name": "Random Forest", "role": "Supervised Classifier", "accuracy": round(rf_accuracy, 4), "macro_f1": round(rf_f1, 4), "status": "active"},
+            {"name": "Isolation Forest", "role": "Anomaly Detector", "contamination": 0.05, "status": "active"},
+            {"name": "K-Means", "role": "Behavior Clustering (k=5)", "clusters": 5, "status": "active"},
+            {"name": booster_name, "role": "Benchmark Comparison", "accuracy": round(booster_accuracy, 4), "macro_f1": round(booster_f1, 4), "status": "benchmark"},
+        ],
+        "feature_importances": importances,
+        "per_class_metrics": per_class,
+        "confusion_matrix": {"labels": CLASSES, "matrix": cm},
+    }
+    with open("models/metadata.json", "w", encoding="utf-8") as f:
+        json.dump(metadata, f, indent=2)
+
+    print(f"[NetShield] RF Accuracy: {rf_accuracy * 100:.2f}% | {booster_name}: {booster_accuracy * 100:.2f}%")
+    print("[NetShield] Models & metadata saved to ./models/")
 
 
 if __name__ == "__main__":

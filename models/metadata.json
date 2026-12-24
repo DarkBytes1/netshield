@@ -17,6 +17,129 @@
     "DataExfiltration"
   ],
   "accuracy": 1.0,
+  "macro_f1": 1.0,
   "train_samples": 4800,
-  "test_samples": 1200
+  "test_samples": 1200,
+  "dataset": "Synthetic CIC-IDS-style (6,000 flows, 5 classes)",
+  "supported_datasets": [
+    "CIC-IDS2017",
+    "CSE-CIC-IDS2018",
+    "UNSW-NB15"
+  ],
+  "models": [
+    {
+      "name": "Random Forest",
+      "role": "Supervised Classifier",
+      "accuracy": 1.0,
+      "macro_f1": 1.0,
+      "status": "active"
+    },
+    {
+      "name": "Isolation Forest",
+      "role": "Anomaly Detector",
+      "contamination": 0.05,
+      "status": "active"
+    },
+    {
+      "name": "K-Means",
+      "role": "Behavior Clustering (k=5)",
+      "clusters": 5,
+      "status": "active"
+    },
+    {
+      "name": "HistGradientBoosting",
+      "role": "Benchmark Comparison",
+      "accuracy": 1.0,
+      "macro_f1": 1.0,
+      "status": "benchmark"
+    }
+  ],
+  "feature_importances": {
+    "syn_flag_ratio": 0.213,
+    "packets_per_sec": 0.1776,
+    "duration_ms": 0.1701,
+    "bytes_per_sec": 0.1653,
+    "packet_size": 0.14,
+    "unique_dst_ports": 0.1133,
+    "dst_port": 0.0197,
+    "protocol_num": 0.0009
+  },
+  "per_class_metrics": {
+    "Normal": {
+      "precision": 1.0,
+      "recall": 1.0,
+      "f1": 1.0,
+      "support": 240
+    },
+    "PortScan": {
+      "precision": 1.0,
+      "recall": 1.0,
+      "f1": 1.0,
+      "support": 240
+    },
+    "DDoS": {
+      "precision": 1.0,
+      "recall": 1.0,
+      "f1": 1.0,
+      "support": 240
+    },
+    "BruteForce": {
+      "precision": 1.0,
+      "recall": 1.0,
+      "f1": 1.0,
+      "support": 240
+    },
+    "DataExfiltration": {
+      "precision": 1.0,
+      "recall": 1.0,
+      "f1": 1.0,
+      "support": 240
+    }
+  },
+  "confusion_matrix": {
+    "labels": [
+      "Normal",
+      "PortScan",
+      "DDoS",
+      "BruteForce",
+      "DataExfiltration"
+    ],
+    "matrix": [
+      [
+        240,
+        0,
+        0,
+        0,
+        0
+      ],
+      [
+        0,
+        240,
+        0,
+        0,
+        0
+      ],
+      [
+        0,
+        0,
+        240,
+        0,
+        0
+      ],
+      [
+        0,
+        0,
+        0,
+        240,
+        0
+      ],
+      [
+        0,
+        0,
+        0,
+        0,
+        240
+      ]
+    ]
+  }
 }

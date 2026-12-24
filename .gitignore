@@ -14,7 +14,10 @@ env/
 .env
 .env.*
 
-# Logs & OS files
+# Logs, runtime DB & OS files
 *.log
+*.db
+*.db-wal
+*.db-shm
 .DS_Store
 Thumbs.db
