@@ -7,7 +7,11 @@ from pathlib import Path
 from typing import Any, Dict, List, Optional
 
 BASE_DIR = Path(__file__).resolve().parent
-DEFAULT_DB_PATH = str(BASE_DIR / "netshield.db")
+DEFAULT_DB_PATH = (
+    "/tmp/netshield.db"
+    if os.getenv("VERCEL")
+    else str(BASE_DIR / "netshield.db")
+)
 
 DEFAULT_SETTINGS: Dict[str, Any] = {
     "port_scan_threshold": 10,

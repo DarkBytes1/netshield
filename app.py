@@ -12,6 +12,7 @@ from typing import Any, Dict, List, Optional, Set
 
 from fastapi import FastAPI, HTTPException, Query, Request, WebSocket, WebSocketDisconnect
 from fastapi.responses import FileResponse, Response
+from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
 
 from capture import (
@@ -285,6 +286,7 @@ async def lifespan(app: FastAPI):
 
 
 app = FastAPI(title="NetShield AI-IDS & Threat Intelligence Platform", version="2.0.0", lifespan=lifespan)
+app.mount("/static", StaticFiles(directory=str(BASE_DIR / "static")), name="static")
 
 
 class ModeRequest(BaseModel):
